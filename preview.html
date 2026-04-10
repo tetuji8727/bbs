@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>初心者向け 野球スコアシート（複数保存版）</title>
+  <style>
+    body {
+      font-family: "Yu Gothic", "Hiragino Kaku Gothic ProN", sans-serif;
+      margin: 20px;
+      color: #111;
+      background: #f7f7f7;
+    }
+    h1, h2, h3 { margin: 0 0 10px; }
+    .wrap { max-width: 1400px; margin: 0 auto; }
+    .panel {
+      background: #fff;
+      border: 1px solid #bbb;
+      padding: 16px;
+      margin-bottom: 16px;
+      border-radius: 8px;
+    }
+    .grid { display: grid; gap: 10px; }
+    .grid-4 { grid-template-columns: repeat(4, 1fr); }
+    .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    label {
+      font-size: 13px;
+      font-weight: bold;
+      display: block;
+      margin-bottom: 4px;
+    }
+    input, select, textarea, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px;
+      font-size: 14px;
+    }
+    button { cursor: pointer; font-weight: bold; }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-row button {
+      width: auto;
+      min-width: 140px;
+      padding: 10px 16px;
+    }
+    .status {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      background: #fff;
+    }
+    th, td {
+      border: 1px solid #222;
+      text-align: center;
+      padding: 4px;
+      font-size: 12px;
+      vertical-align: middle;
+      word-break: break-word;
+    }
+    .small { font-size: 11px; }
+
+    .score-sheet {
+      background: white;
+      padding: 16px;
+      border: 2px solid #111;
+    }
+
+    .meta-table td, .meta-table th {
+      padding: 6px;
+      font-size: 13px;
+    }
+
+    .inning-table th, .inning-table td {
+      padding: 6px 4px;
+      font-size: 13px;
+    }
+
+    .result-cell {
+      height: 54px;
+      font-size: 11px;
+      line-height: 1.2;
+    }
+
+    .diamond {
+      width: 22px;
+      height: 22px;
+      margin: 0 auto 4px;
+      transform: rotate(45deg);
+      border: 1.8px solid #111;
+      position: relative;
+      background: #fff;
+    }
+
+    .base {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: #fff;
+      border: 1px solid #111;
+      transform: rotate(-45deg);
+    }
+    .base.filled { background: #111; }
+    .base.home { bottom: -4px; left: 7px; }
+    .base.first { right: -4px; top: 7px; }
+    .base.second { top: -4px; left: 7px; }
+    .base.third { left: -4px; top: 7px; }
+
+    .memo-box {
+      min-height: 80px;
+      border: 1px solid #111;
+      padding: 8px;
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+
+    .section-title {
+      margin: 12px 0 6px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    .players-table th:nth-child(1),
+    .players-table td:nth-child(1) { width: 42px; }
+    .players-table th:nth-child(2),
+    .players-table td:nth-child(2) { width: 120px; }
+    .players-table th:nth-child(3),
+    .players-table td:nth-child(3) { width: 70px; }
+
+    .saved-list th, .saved-list td {
+      font-size: 12px;
+      padding: 6px;
+    }
+
+    .saved-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .saved-actions button {
+      width: auto;
+      min-width: 70px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    @media print {
+      body { background: #fff; margin: 0; }
+      .no-print { display: none !important; }
+      .panel { border: none; padding: 0; margin: 0 0 8px 0; }
+      .score-sheet { border: none; padding: 0; }
+      @page { size: A4 landscape; margin: 10mm; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="panel no-print">
+    <h1>初心者向け 野球スコアシート入力</h1>
+    <p>野球を知らなくても入力しやすい形で記録し、出力は本物風に表示します。</p>
+  </div>
+
+  <div class="panel no-print">
+    <h2>保存管理</h2>
+    <div class="grid grid-3">
+      <div>
+        <label>試合名（保存名）</label>
+        <input type="text" id="saveTitle" placeholder="例：4/20 練習試合 vs ○○">
+      </div>
+      <div>
+        <label>現在編集中のID</label>
+        <input type="text" id="currentSaveId" readonly>
+      </div>
+      <div>
+        <label>状態</label>
+        <input type="text" id="saveStatusText" readonly value="未保存">
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:10px;">
+      <button type="button" id="newSaveBtn">新規保存</button>
+      <button type="button" id="updateSaveBtn">上書き保存</button>
+      <button type="button" id="newSheetBtn">新しい試合を作る</button>
+    </div>
+
+    <div style="margin-top:16px;">
+      <h3>保存済み一覧</h3>
+      <table class="saved-list">
+        <thead>
+          <tr>
+            <th>保存名</th>
+            <th>日付</th>
+            <th>自チーム</th>
+            <th>相手</th>
+            <th>保存日時</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="savedGamesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel no-print">
+    <h2>1. 試合情報</h2>
+    <div class="grid grid-4">
+      <div><label>日付</label><input type="date" id="gameDate"></div>
+      <div><label>自チーム名</label><input type="text" id="teamName" placeholder="例：ファイブサンズ"></div>
+      <div><label>相手チーム名</label><input type="text" id="opponentName" placeholder="例：○○ジュニア"></div>
+      <div><label>場所</label><input type="text" id="gamePlace" placeholder="例：○○小学校"></div>
+    </div>
+
+    <div class="grid grid-4" style="margin-top:10px;">
+      <div>
+        <label>先攻 / 後攻</label>
+        <select id="battingOrderType">
+          <option value="先攻">先攻</option>
+          <option value="後攻">後攻</option>
+        </select>
+      </div>
+      <div>
+        <label>試合回数</label>
+        <select id="inningCount">
+          <option value="5">5回</option>
+          <option value="6">6回</option>
+          <option value="7" selected>7回</option>
+        </select>
+      </div>
+      <div><label>大会・区分</label><input type="text" id="gameType" placeholder="例：練習試合"></div>
+      <div><label>備考</label><input type="text" id="gameNote" placeholder="例：Tボール対応"></div>
+    </div>
+  </div>
+
+  <div class="panel no-print">
+    <h2>2. 選手登録（9人）</h2>
+    <table>
+      <thead>
+        <tr><th>打順</th><th>名前</th><th>守備</th></tr>
+      </thead>
+      <tbody id="playerInputs"></tbody>
+    </table>
+  </div>
+
+  <div class="panel no-print">
+    <h2>3. 打席入力</h2>
+    <div class="grid grid-4">
+      <div><label>回</label><select id="atbatInning"></select></div>
+      <div><label>打順</label><select id="atbatBattingOrder"></select></div>
+      <div>
+        <label>結果</label>
+        <select id="atbatResult">
+          <option value="single">打って1塁まで</option>
+          <option value="double">打って2塁まで</option>
+          <option value="triple">打って3塁まで</option>
+          <option value="homerun">ホームラン</option>
+          <option value="walk">フォアボール</option>
+          <option value="strikeout">三振</option>
+          <option value="hitbypitch">デッドボール</option>
+          <option value="groundout">ゴロでアウト</option>
+          <option value="flyout">フライでアウト</option>
+          <option value="lineout">ライナーでアウト</option>
+          <option value="error">相手のミスで出た</option>
+        </select>
+      </div>
+      <div>
+        <label>方向</label>
+        <select id="atbatDirection">
+          <option value="">なし</option>
+          <option value="left">左</option>
+          <option value="center">真ん中</option>
+          <option value="right">右</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-4" style="margin-top:10px;">
+      <div>
+        <label>この打席で入った点</label>
+        <select id="atbatRuns">
+          <option value="0">0</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+        </select>
+      </div>
+      <div><label>メモ</label><input type="text" id="atbatMemo" placeholder="例：送球がそれた"></div>
+      <div style="display:flex; align-items:end;"><button type="button" id="addAtBatBtn">この打席を追加</button></div>
+      <div style="display:flex; align-items:end;"><button type="button" id="clearAtBatBtn">打席一覧を全消去</button></div>
+    </div>
+
+    <div style="margin-top:16px;">
+      <h3>打席一覧</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>No</th><th>回</th><th>打順</th><th>選手</th><th>結果</th><th>方向</th><th>得点</th><th>メモ</th><th>削除</th>
+          </tr>
+        </thead>
+        <tbody id="atbatListBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel no-print">
+    <div class="btn-row">
+      <button type="button" id="renderBtn">スコアシートに反映</button>
+      <button type="button" onclick="window.print()">印刷</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="score-sheet" id="scoreSheetArea">
+      <h2 style="text-align:center; margin-bottom:12px;">野球スコアシート</h2>
+
+      <table class="meta-table">
+        <tr>
+          <th>日付</th><td id="outDate"></td>
+          <th>大会・区分</th><td id="outType"></td>
+          <th>場所</th><td id="outPlace"></td>
+        </tr>
+        <tr>
+          <th>自チーム</th><td id="outTeam"></td>
+          <th>相手</th><td id="outOpponent"></td>
+          <th>先攻/後攻</th><td id="outOrderType"></td>
+        </tr>
+      </table>
+
+      <div class="section-title">イニング別得点</div>
+      <table class="inning-table" id="inningTable"></table>
+
+      <div class="section-title">打撃記録</div>
+      <table class="players-table" id="playersSheetTable"></table>
+
+      <div class="section-title">備考</div>
+      <div class="memo-box" id="outMemo"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = "baseball_score_sheet_multi_v1";
+  const positions = ["投手", "捕手", "一塁", "二塁", "三塁", "遊撃", "左翼", "中堅", "右翼"];
+
+  const players = Array.from({ length: 9 }, (_, i) => ({
+    order: i + 1,
+    name: "",
+    position: positions[i]
+  }));
+
+  let atBats = [];
+  let currentEditingId = "";
+
+  const playerInputs = document.getElementById("playerInputs");
+  const atbatBattingOrder = document.getElementById("atbatBattingOrder");
+  const atbatInning = document.getElementById("atbatInning");
+  const inningCount = document.getElementById("inningCount");
+
+  function buildPlayerInputs() {
+    playerInputs.innerHTML = "";
+    for (let i = 0; i < 9; i++) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${i + 1}</td>
+        <td><input type="text" id="playerName${i}" placeholder="選手名"></td>
+        <td>
+          <select id="playerPos${i}">
+            ${positions.map(p => `<option value="${p}" ${p === positions[i] ? "selected" : ""}>${p}</option>`).join("")}
+          </select>
+        </td>
+      `;
+      playerInputs.appendChild(tr);
+    }
+  }
+
+  function buildOrderOptions() {
+    atbatBattingOrder.innerHTML = "";
+    for (let i = 1; i <= 9; i++) {
+      const op = document.createElement("option");
+      op.value = i;
+      op.textContent = `${i}番`;
+      atbatBattingOrder.appendChild(op);
+    }
+  }
+
+  function buildInningOptions() {
+    atbatInning.innerHTML = "";
+    const count = Number(inningCount.value);
+    for (let i = 1; i <= count; i++) {
+      const op = document.createElement("option");
+      op.value = i;
+      op.textContent = `${i}回`;
+      atbatInning.appendChild(op);
+    }
+  }
+
+  function readPlayers() {
+    for (let i = 0; i < 9; i++) {
+      players[i].name = document.getElementById(`playerName${i}`).value || `選手${i + 1}`;
+      players[i].position = document.getElementById(`playerPos${i}`).value;
+    }
+  }
+
+  function directionLabel(dir) {
+    if (dir === "left") return "左";
+    if (dir === "center") return "中";
+    if (dir === "right") return "右";
+    return "";
+  }
+
+  function resultToDisplay(result, direction) {
+    const d = directionLabel(direction);
+    switch (result) {
+      case "single": return d ? `${d}安` : "安打";
+      case "double": return "二塁打";
+      case "triple": return "三塁打";
+      case "homerun": return "本塁打";
+      case "walk": return "四球";
+      case "strikeout": return "三振";
+      case "hitbypitch": return "死球";
+      case "groundout": return d ? `${d}ゴ` : "ゴロ";
+      case "flyout": return d ? `${d}飛` : "飛球";
+      case "lineout": return d ? `${d}直` : "直";
+      case "error": return "失策";
+      default: return "";
+    }
+  }
+
+  function basesFromResult(result) {
+    switch (result) {
+      case "single":
+      case "walk":
+      case "hitbypitch":
+      case "error":
+        return { first: true, second: false, third: false, home: false };
+      case "double":
+        return { first: false, second: true, third: false, home: false };
+      case "triple":
+        return { first: false, second: false, third: true, home: false };
+      case "homerun":
+        return { first: false, second: false, third: false, home: true };
+      default:
+        return { first: false, second: false, third: false, home: false };
+    }
+  }
+
+  function diamondHTML(result) {
+    const b = basesFromResult(result);
+    return `
+      <div class="diamond">
+        <span class="base home ${b.home ? 'filled' : ''}"></span>
+        <span class="base first ${b.first ? 'filled' : ''}"></span>
+        <span class="base second ${b.second ? 'filled' : ''}"></span>
+        <span class="base third ${b.third ? 'filled' : ''}"></span>
+      </div>
+    `;
+  }
+
+  function renderAtBatList() {
+    readPlayers();
+    const body = document.getElementById("atbatListBody");
+    body.innerHTML = "";
+
+    atBats.forEach((ab, index) => {
+      const playerName = players[ab.order - 1]?.name || `選手${ab.order}`;
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${index + 1}</td>
+        <td>${ab.inning}回</td>
+        <td>${ab.order}</td>
+        <td>${playerName}</td>
+        <td>${resultToDisplay(ab.result, ab.direction)}</td>
+        <td>${directionLabel(ab.direction)}</td>
+        <td>${ab.runs}</td>
+        <td>${ab.memo || ""}</td>
+        <td><button type="button" onclick="removeAtBat(${index})">削除</button></td>
+      `;
+      body.appendChild(tr);
+    });
+  }
+
+  function removeAtBat(index) {
+    atBats.splice(index, 1);
+    renderAtBatList();
+  }
+  window.removeAtBat = removeAtBat;
+
+  function addAtBat() {
+    readPlayers();
+    atBats.push({
+      inning: Number(document.getElementById("atbatInning").value),
+      order: Number(document.getElementById("atbatBattingOrder").value),
+      result: document.getElementById("atbatResult").value,
+      direction: document.getElementById("atbatDirection").value,
+      runs: Number(document.getElementById("atbatRuns").value),
+      memo: document.getElementById("atbatMemo").value.trim()
+    });
+    document.getElementById("atbatMemo").value = "";
+    renderAtBatList();
+  }
+
+  function renderScoreSheet() {
+    readPlayers();
+
+    document.getElementById("outDate").textContent = document.getElementById("gameDate").value || "";
+    document.getElementById("outType").textContent = document.getElementById("gameType").value || "";
+    document.getElementById("outPlace").textContent = document.getElementById("gamePlace").value || "";
+    document.getElementById("outTeam").textContent = document.getElementById("teamName").value || "";
+    document.getElementById("outOpponent").textContent = document.getElementById("opponentName").value || "";
+    document.getElementById("outOrderType").textContent = document.getElementById("battingOrderType").value || "";
+
+    const count = Number(document.getElementById("inningCount").value);
+    const inningRuns = Array(count).fill(0);
+    atBats.forEach(ab => {
+      if (ab.inning >= 1 && ab.inning <= count) inningRuns[ab.inning - 1] += ab.runs;
+    });
+
+    const totalRuns = inningRuns.reduce((a, b) => a + b, 0);
+    const inningTable = document.getElementById("inningTable");
+    inningTable.innerHTML = "";
+
+    const headerRow = document.createElement("tr");
+    headerRow.innerHTML = `<th>チーム</th>${Array.from({length: count}, (_, i) => `<th>${i + 1}</th>`).join("")}<th>計</th>`;
+    inningTable.appendChild(headerRow);
+
+    const myRow = document.createElement("tr");
+    myRow.innerHTML = `<th>${document.getElementById("teamName").value || "自チーム"}</th>${inningRuns.map(r => `<td>${r}</td>`).join("")}<td>${totalRuns}</td>`;
+    inningTable.appendChild(myRow);
+
+    const oppRow = document.createElement("tr");
+    oppRow.innerHTML = `<th>${document.getElementById("opponentName").value || "相手"}</th>${Array.from({length: count}, () => `<td></td>`).join("")}<td></td>`;
+    inningTable.appendChild(oppRow);
+
+    const grouped = {};
+    for (let i = 1; i <= 9; i++) grouped[i] = [];
+    atBats.forEach(ab => grouped[ab.order].push(ab));
+
+    const maxAtBats = Math.max(5, ...Object.values(grouped).map(arr => arr.length));
+    const playersSheetTable = document.getElementById("playersSheetTable");
+    playersSheetTable.innerHTML = "";
+
+    const header = document.createElement("tr");
+    header.innerHTML = `<th>打順</th><th>名前</th><th>守備</th>${Array.from({length: maxAtBats}, (_, i) => `<th>${i + 1}打席</th>`).join("")}`;
+    playersSheetTable.appendChild(header);
+
+    for (let i = 0; i < 9; i++) {
+      const p = players[i];
+      const tr = document.createElement("tr");
+      let cells = `<td>${p.order}</td><td>${p.name}</td><td>${p.position}</td>`;
+
+      for (let j = 0; j < maxAtBats; j++) {
+        const ab = grouped[p.order][j];
+        if (ab) {
+          const text = resultToDisplay(ab.result, ab.direction);
+          const runText = ab.runs > 0 ? `得点:${ab.runs}` : "";
+          const memoText = ab.memo ? `※${ab.memo}` : "";
+          cells += `
+            <td class="result-cell">
+              ${diamondHTML(ab.result)}
+              <div>${text}</div>
+              <div class="small">${runText}</div>
+              <div class="small">${memoText}</div>
+            </td>
+          `;
+        } else {
+          cells += `<td class="result-cell"></td>`;
+        }
+      }
+      tr.innerHTML = cells;
+      playersSheetTable.appendChild(tr);
+    }
+
+    document.getElementById("outMemo").textContent = document.getElementById("gameNote").value || "";
+  }
+
+  function getAllSaves() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function setAllSaves(list) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  }
+
+  function makeSaveData() {
+    readPlayers();
+    return {
+      id: currentEditingId || crypto.randomUUID(),
+      title: document.getElementById("saveTitle").value.trim(),
+      gameDate: document.getElementById("gameDate").value,
+      teamName: document.getElementById("teamName").value,
+      opponentName: document.getElementById("opponentName").value,
+      gamePlace: document.getElementById("gamePlace").value,
+      battingOrderType: document.getElementById("battingOrderType").value,
+      inningCount: document.getElementById("inningCount").value,
+      gameType: document.getElementById("gameType").value,
+      gameNote: document.getElementById("gameNote").value,
+      players: players.map(p => ({ ...p })),
+      atBats: [...atBats],
+      savedAt: new Date().toLocaleString("ja-JP")
+    };
+  }
+
+  function fillForm(data) {
+    currentEditingId = data.id || "";
+    document.getElementById("currentSaveId").value = currentEditingId;
+    document.getElementById("saveTitle").value = data.title || "";
+    document.getElementById("saveStatusText").value = "読込済み";
+
+    document.getElementById("gameDate").value = data.gameDate || "";
+    document.getElementById("teamName").value = data.teamName || "";
+    document.getElementById("opponentName").value = data.opponentName || "";
+    document.getElementById("gamePlace").value = data.gamePlace || "";
+    document.getElementById("battingOrderType").value = data.battingOrderType || "先攻";
+    document.getElementById("inningCount").value = data.inningCount || "7";
+    document.getElementById("gameType").value = data.gameType || "";
+    document.getElementById("gameNote").value = data.gameNote || "";
+
+    buildInningOptions();
+
+    if (Array.isArray(data.players)) {
+      data.players.forEach((p, i) => {
+        if (i < 9) {
+          document.getElementById(`playerName${i}`).value = p.name || "";
+          document.getElementById(`playerPos${i}`).value = p.position || positions[i];
+        }
+      });
+    }
+
+    atBats = Array.isArray(data.atBats) ? data.atBats : [];
+    renderAtBatList();
+    renderScoreSheet();
+  }
+
+  function renderSavedGames() {
+    const body = document.getElementById("savedGamesBody");
+    const saves = getAllSaves();
+    body.innerHTML = "";
+
+    if (saves.length === 0) {
+      body.innerHTML = `<tr><td colspan="6">保存データなし</td></tr>`;
+      return;
+    }
+
+    saves
+      .sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt))
+      .forEach(save => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${save.title || "(無題)"}</td>
+          <td>${save.gameDate || ""}</td>
+          <td>${save.teamName || ""}</td>
+          <td>${save.opponentName || ""}</td>
+          <td>${save.savedAt || ""}</td>
+          <td>
+            <div class="saved-actions">
+              <button type="button" onclick="loadSaveById('${save.id}')">読込</button>
+              <button type="button" onclick="deleteSaveById('${save.id}')">削除</button>
+            </div>
+          </td>
+        `;
+        body.appendChild(tr);
+      });
+  }
+
+  function newSave() {
+    const title = document.getElementById("saveTitle").value.trim();
+    if (!title) {
+      alert("試合名（保存名）を入力してください。");
+      return;
+    }
+
+    const saves = getAllSaves();
+    const data = makeSaveData();
+    data.id = crypto.randomUUID();
+
+    saves.push(data);
+    setAllSaves(saves);
+
+    currentEditingId = data.id;
+    document.getElementById("currentSaveId").value = currentEditingId;
+    document.getElementById("saveStatusText").value = `新規保存済み：${data.savedAt}`;
+    renderSavedGames();
+    alert("新規保存しました。");
+  }
+
+  function updateSave() {
+    if (!currentEditingId) {
+      alert("先に新規保存してください。");
+      return;
+    }
+
+    const saves = getAllSaves();
+    const index = saves.findIndex(x => x.id === currentEditingId);
+    if (index === -1) {
+      alert("保存先が見つかりません。新規保存してください。");
+      return;
+    }
+
+    const data = makeSaveData();
+    data.id = currentEditingId;
+    saves[index] = data;
+    setAllSaves(saves);
+
+    document.getElementById("saveStatusText").value = `上書き保存済み：${data.savedAt}`;
+    renderSavedGames();
+    alert("上書き保存しました。");
+  }
+
+  function loadSaveById(id) {
+    const saves = getAllSaves();
+    const target = saves.find(x => x.id === id);
+    if (!target) {
+      alert("保存データが見つかりません。");
+      return;
+    }
+    fillForm(target);
+  }
+  window.loadSaveById = loadSaveById;
+
+  function deleteSaveById(id) {
+    const saves = getAllSaves().filter(x => x.id !== id);
+    setAllSaves(saves);
+
+    if (currentEditingId === id) {
+      resetForm();
+    }
+    renderSavedGames();
+    alert("削除しました。");
+  }
+  window.deleteSaveById = deleteSaveById;
+
+  function resetForm() {
+    currentEditingId = "";
+    document.getElementById("currentSaveId").value = "";
+    document.getElementById("saveTitle").value = "";
+    document.getElementById("saveStatusText").value = "未保存";
+
+    document.getElementById("gameDate").value = "";
+    document.getElementById("teamName").value = "";
+    document.getElementById("opponentName").value = "";
+    document.getElementById("gamePlace").value = "";
+    document.getElementById("battingOrderType").value = "先攻";
+    document.getElementById("inningCount").value = "7";
+    document.getElementById("gameType").value = "";
+    document.getElementById("gameNote").value = "";
+
+    buildInningOptions();
+
+    for (let i = 0; i < 9; i++) {
+      document.getElementById(`playerName${i}`).value = "";
+      document.getElementById(`playerPos${i}`).value = positions[i];
+    }
+
+    atBats = [];
+    renderAtBatList();
+    renderScoreSheet();
+  }
+
+  document.getElementById("addAtBatBtn").addEventListener("click", addAtBat);
+  document.getElementById("clearAtBatBtn").addEventListener("click", () => {
+    atBats = [];
+    renderAtBatList();
+  });
+  document.getElementById("renderBtn").addEventListener("click", renderScoreSheet);
+  document.getElementById("newSaveBtn").addEventListener("click", newSave);
+  document.getElementById("updateSaveBtn").addEventListener("click", updateSave);
+  document.getElementById("newSheetBtn").addEventListener("click", resetForm);
+
+  inningCount.addEventListener("change", () => {
+    buildInningOptions();
+    renderScoreSheet();
+  });
+
+  buildPlayerInputs();
+  buildOrderOptions();
+  buildInningOptions();
+  renderAtBatList();
+  renderScoreSheet();
+  renderSavedGames();
+</script>
+</body>
+</html>
